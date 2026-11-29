@@ -54,7 +54,7 @@ La solicitud queda sujeta a revisión de coordinación. No transfieras dinero an
 
 En **Resumen** consulta indicadores y tablas de convocatorias, estudiantes, pagos, asistencia y certificados. Usa los filtros disponibles para acotar los datos. Algunas tablas ofrecen descarga en Excel.
 
-En las opciones de sincronización, **Sincronizar ahora** actualiza el espejo en Google Sheets cuando está configurado. **Reintentar subidas** intenta enviar archivos pendientes. Para obtener un respaldo, pulsa **Preparar respaldo** y luego **Descargar respaldo**.
+Para obtener un respaldo de los datos en Excel, busca **Respaldo completo (Excel)**, pulsa **Preparar respaldo** y después **Descargar respaldo**.
 
 ## Coordinación: cursos
 
