@@ -149,17 +149,24 @@ def pantalla_inicio():
                             else:
                                 st.error(msg)
 
+def inicio_publico():
+    """Portada sin sesión. Se registra como ÚNICA página (y oculta): si no se llama a
+    st.navigation, Streamlit sigue mostrando el menú de la última sesión (p. ej. el de
+    la coordinación después de cerrar sesión)."""
+    st.navigation([st.Page(pantalla_inicio, title="Inicio", icon=":material/home:", default=True)],
+                  position="hidden").run()
+    st.stop()
+
+
 perfil = st.session_state.get("perfil")
 if not perfil:
-    pantalla_inicio()
-    st.stop()
+    inicio_publico()
 
 # Desmarcar «Activo» quita el acceso de inmediato (además, RLS ya no le entrega datos)
 if not docente_sigue_activo():
     logout()
     st.warning("Tu acceso de docente fue desactivado. Contacta a la coordinación.")
-    pantalla_inicio()
-    st.stop()
+    inicio_publico()
 
 if st.session_state.pop("contrasena_cambiada", False):
     st.toast("Contraseña actualizada.", icon=":material/check_circle:")
