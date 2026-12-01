@@ -37,56 +37,94 @@ def convocatorias_abiertas(sb):
 def pantalla_inicio():
     """Pantalla pública (layout de v1): inscripción sin cuenta y acceso con login."""
     sb = get_client()
-    izq, der = st.columns([0.8, 1.7], gap="large")
+    izq, der = st.columns([0.55, 1.95], gap="large")
     with izq:
         panel_login()
+        st.markdown("""<style>
+        [class*="st-key-enlace_publico_"] {
+            padding-left: clamp(1.25rem, 8%, 2.5rem);
+        }
+        [class*="st-key-enlace_publico_"] button {
+            border: 0 !important; background: transparent !important;
+            padding: .25rem 0 !important; min-height: 0;
+            color: #421668 !important; text-align: left; font-size: 1rem;
+            width: 100%; justify-content: flex-start; white-space: normal;
+        }
+        [class*="st-key-enlace_publico_"] button p {
+            font-size: 1rem; text-align: left; white-space: normal; overflow-wrap: anywhere;
+        }
+        [class*="st-key-enlace_publico_"] button:hover {
+            color: #6D5CE8 !important; text-decoration: underline;
+        }
+        </style>""", unsafe_allow_html=True)
+        if st.button("• Manual de Usuario", key="enlace_publico_manual"):
+            st.session_state.seccion_publica = "manual"
+        if st.button("• Preguntas frecuentes y solución de errores", key="enlace_publico_ayuda"):
+            st.session_state.seccion_publica = "ayuda"
+        if st.session_state.get("seccion_publica"):
+            if st.button("• Volver al inicio", key="enlace_publico_inicio"):
+                st.session_state.seccion_publica = ""
     with der:
-        tab_insc, tab_login = st.tabs(["Inscripción a cursos", "Iniciar sesión"])
-        with tab_insc:
-            portada_inscripcion()
-            if convocatorias_abiertas(sb):
-                render_formulario_inscripcion(sb, modo="publico")
-        with tab_login:
-            st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
-            encabezado("Iniciar sesión", "Para coordinación y docentes")
-            with st.form("login"):
-                email = st.text_input("Correo")
-                password = st.text_input("Contraseña", type="password")
-                enviar = st.form_submit_button("Ingresar", type="primary")
-            if enviar:
-                ok, msg = login(email.strip(), password)
-                if ok:
-                    st.rerun()
+        seccion = st.session_state.get("seccion_publica")
+        if seccion in ("manual", "ayuda"):
+            st.markdown("""<style>
+            @media (min-width: 641px) {
+                .st-key-contenido_ayuda_publica { padding-top: 68px; }
+            }
+            </style>""", unsafe_allow_html=True)
+            with st.container(key="contenido_ayuda_publica"):
+                if seccion == "manual":
+                    from utils.manual_usuario import mostrar_manual
+                    mostrar_manual()
                 else:
-                    st.error(msg)
-            with st.expander("¿Tienes un código de acceso? Crea o cambia tu contraseña"):
-                st.caption("Si la coordinación te envió el acceso, usa el código que llegó a tu correo (no pulses el enlace) para crear "
-                           "tu contraseña. Si no tienes código, pide uno.")
-                with st.form("codigo"):
-                    c_email = st.text_input("Correo", key="c_email")
-                    c_codigo = st.text_input("Código del correo", max_chars=10)
-                    c1, c2 = st.columns(2)
-                    c_pw = c1.text_input("Nueva contraseña (mín. 8)", type="password")
-                    c_pw2 = c2.text_input("Repite la contraseña", type="password")
-                    activar = st.form_submit_button("Crear contraseña e ingresar", type="primary")
-                    pedir = st.form_submit_button("Enviarme un código")
-                if pedir:
-                    if c_email.strip():
-                        st.info(enviar_codigo(c_email.strip().lower())[1])
+                    from utils.manual_usuario import mostrar_ayuda
+                    mostrar_ayuda()
+        else:
+            tab_insc, tab_login = st.tabs(["Inscripción a cursos", "Iniciar sesión"])
+            with tab_insc:
+                portada_inscripcion()
+                if convocatorias_abiertas(sb):
+                    render_formulario_inscripcion(sb, modo="publico")
+            with tab_login:
+                st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
+                encabezado("Iniciar sesión", "Para coordinación y docentes")
+                with st.form("login"):
+                    email = st.text_input("Correo")
+                    password = st.text_input("Contraseña", type="password")
+                    enviar = st.form_submit_button("Ingresar", type="primary")
+                if enviar:
+                    ok, msg = login(email.strip(), password)
+                    if ok:
+                        st.rerun()
                     else:
-                        st.error("Escribe tu correo.")
-                if activar:
-                    if not (c_email.strip() and c_codigo.strip()):
-                        st.error("Completa correo y código.")
-                    elif len(c_pw) < 8 or c_pw != c_pw2:
-                        st.error("La contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
-                    else:
-                        ok, msg = activar_con_codigo(c_email.strip().lower(), c_codigo.strip(), c_pw)
-                        if ok:
-                            st.rerun()
+                        st.error(msg)
+                with st.expander("¿Tienes un código de acceso? Crea o cambia tu contraseña"):
+                    st.caption("Si la coordinación te envió el acceso, usa el código que llegó a tu correo (no pulses el enlace) para crear "
+                               "tu contraseña. Si no tienes código, pide uno.")
+                    with st.form("codigo"):
+                        c_email = st.text_input("Correo", key="c_email")
+                        c_codigo = st.text_input("Código del correo", max_chars=10)
+                        c1, c2 = st.columns(2)
+                        c_pw = c1.text_input("Nueva contraseña (mín. 8)", type="password")
+                        c_pw2 = c2.text_input("Repite la contraseña", type="password")
+                        activar = st.form_submit_button("Crear contraseña e ingresar", type="primary")
+                        pedir = st.form_submit_button("Enviarme un código")
+                    if pedir:
+                        if c_email.strip():
+                            st.info(enviar_codigo(c_email.strip().lower())[1])
                         else:
-                            st.error(msg)
-
+                            st.error("Escribe tu correo.")
+                    if activar:
+                        if not (c_email.strip() and c_codigo.strip()):
+                            st.error("Completa correo y código.")
+                        elif len(c_pw) < 8 or c_pw != c_pw2:
+                            st.error("La contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
+                        else:
+                            ok, msg = activar_con_codigo(c_email.strip().lower(), c_codigo.strip(), c_pw)
+                            if ok:
+                                st.rerun()
+                            else:
+                                st.error(msg)
 
 perfil = st.session_state.get("perfil")
 if not perfil:
@@ -134,4 +172,6 @@ with st.sidebar:
         logout()
         st.rerun()
 
-st.navigation(PAGINAS[perfil["rol"]]).run()
+manual = P("vistas/manual_usuario.py", title="Manual de Usuario", icon=":material/menu_book:")
+ayuda = P("vistas/ayuda.py", title="Preguntas frecuentes y solución de errores", icon=":material/help:")
+st.navigation(PAGINAS[perfil["rol"]] + [manual, ayuda]).run()
