@@ -98,6 +98,27 @@ def activar_con_codigo(email: str, codigo: str, password: str):
     return login(email, password)
 
 
+def cambiar_contrasena(email: str, actual: str, nueva: str):
+    """Cambia la contraseña conociendo la actual (sin correo ni código) e ingresa con la nueva."""
+    sb = get_client()
+    try:
+        sb.auth.sign_in_with_password({"email": email, "password": actual})
+    except Exception:
+        return False, "El correo o la contraseña actual no son correctos."
+    try:
+        sb.auth.update_user({"password": nueva})
+    except Exception:
+        sb.auth.sign_out()
+        return False, "No se pudo cambiar la contraseña: debe tener al menos 8 caracteres y ser distinta de la actual."
+    # tras cambiar la contraseña supabase-py deja las consultas como anónimo: se ingresa de nuevo
+    ok, msg = login(email, nueva)
+    if ok:
+        st.session_state.contrasena_cambiada = True  # para avisar «Contraseña actualizada» al entrar
+        return True, ""
+    # la contraseña sí cambió, pero la cuenta no tiene acceso (p. ej. docente inactivo)
+    return False, f"Tu contraseña se cambió, pero no pudiste ingresar: {msg}"
+
+
 def docente_sigue_activo() -> bool:
     """Se revisa en cada carga: si lo desactivan, se cierra su sesión."""
     p = st.session_state.get("perfil") or {}

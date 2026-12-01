@@ -2,7 +2,8 @@ import streamlit as st
 
 from utils.estilos import FAVICON, LOGO, aplicar_estilos, banner_convocatoria, encabezado, panel_login, portada_inscripcion
 from utils.formulario_inscripcion import _fecha_larga, render_formulario_inscripcion
-from utils.supabase_client import activar_con_codigo, docente_sigue_activo, enviar_codigo, get_client, login, logout
+from utils.supabase_client import (activar_con_codigo, cambiar_contrasena, docente_sigue_activo, enviar_codigo,
+                                   get_client, login, logout)
 
 st.set_page_config(page_title="Idiomas · DRI UCN", page_icon=str(FAVICON), layout="wide")
 aplicar_estilos()
@@ -98,6 +99,28 @@ def pantalla_inicio():
                         st.rerun()
                     else:
                         st.error(msg)
+                with st.expander("Cambiar mi contraseña"):
+                    st.caption("Si recuerdas tu contraseña actual, cámbiala aquí. Si la olvidaste, usa la opción de abajo.")
+                    with st.form("cambiar_contrasena", clear_on_submit=False):
+                        cc_email = st.text_input("Correo", key="cc_email")
+                        cc_actual = st.text_input("Contraseña actual", type="password", key="cc_actual")
+                        c1, c2 = st.columns(2)
+                        cc_nueva = c1.text_input("Nueva contraseña (mín. 8)", type="password", key="cc_nueva")
+                        cc_nueva2 = c2.text_input("Repite la nueva contraseña", type="password", key="cc_nueva2")
+                        cambiar = st.form_submit_button("Cambiar contraseña e ingresar", type="primary")
+                    if cambiar:
+                        if not (cc_email.strip() and cc_actual):
+                            st.error("Completa tu correo y tu contraseña actual.")
+                        elif len(cc_nueva) < 8 or cc_nueva != cc_nueva2:
+                            st.error("La nueva contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
+                        elif cc_nueva == cc_actual:
+                            st.error("La nueva contraseña debe ser distinta de la actual.")
+                        else:
+                            ok, msg = cambiar_contrasena(cc_email.strip().lower(), cc_actual, cc_nueva)
+                            if ok:
+                                st.rerun()
+                            else:
+                                st.error(msg)
                 with st.expander("¿Tienes un código de acceso? Crea o cambia tu contraseña"):
                     st.caption("Si la coordinación te envió el acceso, usa el código que llegó a tu correo (no pulses el enlace) para crear "
                                "tu contraseña. Si no tienes código, pide uno.")
@@ -137,6 +160,9 @@ if not docente_sigue_activo():
     st.warning("Tu acceso de docente fue desactivado. Contacta a la coordinación.")
     pantalla_inicio()
     st.stop()
+
+if st.session_state.pop("contrasena_cambiada", False):
+    st.toast("Contraseña actualizada.", icon=":material/check_circle:")
 
 # Menú según el rol. La seguridad real la aplica Supabase con RLS.
 P = st.Page
