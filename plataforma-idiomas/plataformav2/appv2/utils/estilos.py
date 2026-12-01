@@ -235,8 +235,7 @@ def panel_login():
           <div>
             <img src="data:image/png;base64,{logo_base64()}" alt="Dirección de Relaciones Internacionales UCN">
             <img class="dri-logo-ucn" style="opacity:1!important;background:transparent!important;filter:grayscale(1) invert(1) brightness(4) contrast(2)!important;mix-blend-mode:screen!important" src="data:image/png;base64,{logo_ucn_base64()}" alt="Universidad Católica del Norte">
-            <div class="texto"><b>Sección de Idiomas</b><br>Sistema de gestión de cursos,
-            asistencia, notas, pagos y certificados.</div>
+            <div class="texto"><b>Sección de Idiomas</b><br>Plataforma integral para la administración de cursos de idiomas.</div>
           </div>
           <div class="franja"></div>
         </div>
