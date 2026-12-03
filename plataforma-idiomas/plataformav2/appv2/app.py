@@ -81,73 +81,142 @@ def pantalla_inicio():
                     from utils.manual_usuario import mostrar_ayuda
                     mostrar_ayuda()
         else:
-            tab_insc, tab_login = st.tabs(["Inscripción a cursos", "Iniciar sesión"])
+            tab_insc, tab_login = st.tabs(["Inscripción a cursos", "Iniciar sesión"], key="pestanas_inicio")
             with tab_insc:
                 portada_inscripcion()
                 if convocatorias_abiertas(sb):
                     render_formulario_inscripcion(sb, modo="publico")
             with tab_login:
                 st.markdown("<div style='height:1rem'></div>", unsafe_allow_html=True)
-                encabezado("Iniciar sesión", "Para coordinación y docentes")
-                with st.form("login"):
-                    email = st.text_input("Correo")
-                    password = st.text_input("Contraseña", type="password")
-                    enviar = st.form_submit_button("Ingresar", type="primary")
-                if enviar:
-                    ok, msg = login(email.strip(), password)
+                acceso()
+
+
+# ---------------------------------------------------------------------------
+# Acceso: iniciar sesión, cambiar contraseña, olvidé mi contraseña y crear contraseña.
+# Cada opción es una pantalla propia (sin desplegables); los enlaces cambian de pantalla.
+# ---------------------------------------------------------------------------
+ESTILO_ACCESO = """<style>
+.st-key-tarjeta_acceso { background: rgba(255,255,255,.75); border: 1px solid #E6E1EE !important;
+    border-radius: 18px !important; padding: 1.4rem 1.4rem .6rem 1.4rem; }
+[class*="st-key-enlace_acceso_"] { display: flex; justify-content: flex-end; }
+[class*="st-key-enlace_acceso_"].st-key-enlace_acceso_crear,
+[class*="st-key-enlace_acceso_"].st-key-enlace_acceso_volver { justify-content: center; }
+[class*="st-key-enlace_acceso_"] button { border: 0 !important; background: transparent !important;
+    box-shadow: none !important; padding: .2rem 0 !important; min-height: 0; }
+[class*="st-key-enlace_acceso_"] button p { color: #421668 !important; font-weight: 600; font-size: 1.05rem;
+    text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px; }
+[class*="st-key-enlace_acceso_"] button:hover p { color: #6D5CE8 !important; }
+.st-key-enlace_acceso_crear button p { font-weight: 400; text-decoration: none; color: #6B6577 !important; }
+.st-key-enlace_acceso_crear button p strong { color: #421668; font-weight: 600; text-decoration: underline;
+    text-underline-offset: 4px; text-decoration-thickness: 1px; }
+.st-key-tarjeta_acceso [data-testid="stForm"] { border: 0 !important; padding: 0 !important; background: transparent !important;
+    box-shadow: none !important; }
+.st-key-tarjeta_acceso [data-testid="stWidgetLabel"] p { color: #8A8496; font-size: 1rem; }
+.separador_acceso { color: #D5CFE0; text-align: center; font-size: 1.4rem; line-height: 1; }
+</style>"""
+
+
+def _ir(vista: str):
+    st.session_state.vista_acceso = vista
+
+
+def _volver():
+    st.button("← Volver a iniciar sesión", key="enlace_acceso_volver", type="tertiary", width="stretch",
+              on_click=_ir, args=("login",))
+
+
+def acceso():
+    st.markdown(ESTILO_ACCESO, unsafe_allow_html=True)
+    vista = st.session_state.get("vista_acceso", "login")
+
+    if vista == "login":
+        encabezado("Iniciar sesión", "Para coordinación y docentes")
+        with st.container(key="tarjeta_acceso"):
+            with st.form("login", border=False):
+                email = st.text_input("Correo")
+                password = st.text_input("Contraseña", type="password")
+                c1, _, c2, c3, c4 = st.columns([1.2, 2.2, 1.7, .25, 2], vertical_alignment="center")
+                enviar = c1.form_submit_button("Ingresar", type="primary")
+                c2.form_submit_button("Cambiar contraseña", key="enlace_acceso_cambiar", type="tertiary",
+                                      on_click=_ir, args=("cambiar",))
+                c3.markdown("<div class='separador_acceso'>|</div>", unsafe_allow_html=True)
+                c4.form_submit_button("¿Olvidaste tu contraseña?", key="enlace_acceso_olvido", type="tertiary",
+                                      on_click=_ir, args=("olvido",))
+            if enviar:
+                ok, msg = login(email.strip(), password)
+                if ok:
+                    st.rerun()
+                else:
+                    st.error(msg)
+        st.button("¿Primera vez o tienes un código de acceso? **Crea tu contraseña**", key="enlace_acceso_crear",
+                  type="tertiary", width="stretch", on_click=_ir, args=("codigo",))
+
+    elif vista == "cambiar":
+        encabezado("Cambiar contraseña", "Si recuerdas tu contraseña actual")
+        with st.container(key="tarjeta_acceso"):
+            with st.form("cambiar_contrasena", border=False):
+                cc_email = st.text_input("Correo", key="cc_email")
+                cc_actual = st.text_input("Contraseña actual", type="password", key="cc_actual")
+                c1, c2 = st.columns(2)
+                cc_nueva = c1.text_input("Nueva contraseña (mín. 8)", type="password", key="cc_nueva")
+                cc_nueva2 = c2.text_input("Repite la nueva contraseña", type="password", key="cc_nueva2")
+                cambiar = st.form_submit_button("Cambiar contraseña e ingresar", type="primary")
+            if cambiar:
+                if not (cc_email.strip() and cc_actual):
+                    st.error("Completa tu correo y tu contraseña actual.")
+                elif len(cc_nueva) < 8 or cc_nueva != cc_nueva2:
+                    st.error("La nueva contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
+                elif cc_nueva == cc_actual:
+                    st.error("La nueva contraseña debe ser distinta de la actual.")
+                else:
+                    ok, msg = cambiar_contrasena(cc_email.strip().lower(), cc_actual, cc_nueva)
                     if ok:
                         st.rerun()
                     else:
                         st.error(msg)
-                with st.expander("Cambiar mi contraseña"):
-                    st.caption("Si recuerdas tu contraseña actual, cámbiala aquí. Si la olvidaste, usa la opción de abajo.")
-                    with st.form("cambiar_contrasena", clear_on_submit=False):
-                        cc_email = st.text_input("Correo", key="cc_email")
-                        cc_actual = st.text_input("Contraseña actual", type="password", key="cc_actual")
-                        c1, c2 = st.columns(2)
-                        cc_nueva = c1.text_input("Nueva contraseña (mín. 8)", type="password", key="cc_nueva")
-                        cc_nueva2 = c2.text_input("Repite la nueva contraseña", type="password", key="cc_nueva2")
-                        cambiar = st.form_submit_button("Cambiar contraseña e ingresar", type="primary")
-                    if cambiar:
-                        if not (cc_email.strip() and cc_actual):
-                            st.error("Completa tu correo y tu contraseña actual.")
-                        elif len(cc_nueva) < 8 or cc_nueva != cc_nueva2:
-                            st.error("La nueva contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
-                        elif cc_nueva == cc_actual:
-                            st.error("La nueva contraseña debe ser distinta de la actual.")
-                        else:
-                            ok, msg = cambiar_contrasena(cc_email.strip().lower(), cc_actual, cc_nueva)
-                            if ok:
-                                st.rerun()
-                            else:
-                                st.error(msg)
-                with st.expander("¿Tienes un código de acceso? Crea o cambia tu contraseña"):
-                    st.caption("Si la coordinación te envió el acceso, usa el código que llegó a tu correo (no pulses el enlace) para crear "
-                               "tu contraseña. Si no tienes código, pide uno.")
-                    with st.form("codigo"):
-                        c_email = st.text_input("Correo", key="c_email")
-                        c_codigo = st.text_input("Código del correo", max_chars=10)
-                        c1, c2 = st.columns(2)
-                        c_pw = c1.text_input("Nueva contraseña (mín. 8)", type="password")
-                        c_pw2 = c2.text_input("Repite la contraseña", type="password")
-                        activar = st.form_submit_button("Crear contraseña e ingresar", type="primary")
-                        pedir = st.form_submit_button("Enviarme un código")
-                    if pedir:
-                        if c_email.strip():
-                            st.info(enviar_codigo(c_email.strip().lower())[1])
-                        else:
-                            st.error("Escribe tu correo.")
-                    if activar:
-                        if not (c_email.strip() and c_codigo.strip()):
-                            st.error("Completa correo y código.")
-                        elif len(c_pw) < 8 or c_pw != c_pw2:
-                            st.error("La contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
-                        else:
-                            ok, msg = activar_con_codigo(c_email.strip().lower(), c_codigo.strip(), c_pw)
-                            if ok:
-                                st.rerun()
-                            else:
-                                st.error(msg)
+        _volver()
+
+    elif vista == "olvido":
+        encabezado("¿Olvidaste tu contraseña?", "Te enviaremos un código a tu correo")
+        with st.container(key="tarjeta_acceso"):
+            with st.form("pedir_codigo", border=False):
+                o_email = st.text_input("Correo", key="o_email")
+                pedir = st.form_submit_button("Enviarme un código", type="primary")
+            if pedir:
+                if o_email.strip():
+                    st.session_state.c_email = o_email.strip().lower()  # se completa en «Crea tu contraseña»
+                    st.info(enviar_codigo(o_email.strip().lower())[1])
+                    st.button("Ya tengo el código", type="primary", on_click=_ir, args=("codigo",))
+                else:
+                    st.error("Escribe tu correo.")
+        _volver()
+
+    else:  # "codigo": primer ingreso (invitación) o recuperación
+        encabezado("Crea tu contraseña", "Con el código que llegó a tu correo")
+        with st.container(key="tarjeta_acceso"):
+            st.caption("Usa el código que llegó a tu correo (no pulses el enlace del correo).")
+            with st.form("codigo", border=False):
+                c_email = st.text_input("Correo", key="c_email")
+                c_codigo = st.text_input("Código del correo", max_chars=10)
+                c1, c2 = st.columns(2)
+                c_pw = c1.text_input("Nueva contraseña (mín. 8)", type="password")
+                c_pw2 = c2.text_input("Repite la contraseña", type="password")
+                activar = st.form_submit_button("Crear contraseña e ingresar", type="primary")
+            if activar:
+                if not (c_email.strip() and c_codigo.strip()):
+                    st.error("Completa correo y código.")
+                elif len(c_pw) < 8 or c_pw != c_pw2:
+                    st.error("La contraseña debe tener al menos 8 caracteres y coincidir en ambos campos.")
+                else:
+                    ok, msg = activar_con_codigo(c_email.strip().lower(), c_codigo.strip(), c_pw)
+                    if ok:
+                        st.rerun()
+                    else:
+                        st.error(msg)
+        st.button("¿No tienes código? **Pídelo aquí**", key="enlace_acceso_crear", type="tertiary", width="stretch",
+                  on_click=_ir, args=("olvido",))
+        _volver()
+
 
 def inicio_publico():
     """Portada sin sesión. Se registra como ÚNICA página (y oculta): si no se llama a

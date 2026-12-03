@@ -9,7 +9,9 @@ supabase/
 │   ├── 0001_esquema_base.sql       tablas, PK/FK por RUT, restricciones, índices
 │   ├── 0002_catalogos.sql          idiomas (+ código de proyecto), vínculos, campus, sedes, formas de pago, P/A/J/S, config
 │   ├── 0003_vistas_funciones_triggers.sql
-│   └── 0004_rls.sql                permisos y políticas por rol
+│   ├── 0004_rls.sql                permisos y políticas por rol
+│   ├── 0005_acceso_docente_por_correo.sql  acceso docente por correo (Mis cursos, asistencia/notas)
+│   └── 0006_eliminar_estudiante.sql        eliminar un estudiante sin pagos ni registros (coordinación)
 ├── seed/                           ← Grupo B: SOLO DESARROLLO
 │   ├── seed_demo.sql               datos ficticios es_demo (aborta si detecta producción)
 │   └── reset_demo.sql              borra solo es_demo
@@ -24,7 +26,7 @@ supabase/
 > (Supabase → Branches → *Create branch*) o un proyecto nuevo de pruebas, y ejecuta ahí.
 
 1. **SQL Editor** (rama/proyecto de pruebas), en este orden:
-   `0001` → `0002` → `0003` → `0004`. Se pueden volver a ejecutar sin errores.
+   `0001` → `0002` → `0003` → `0004` → `0005` → `0006`. Se pueden volver a ejecutar sin errores.
 2. **Exponer el esquema a la API:** *Project Settings → API → Exposed schemas* → agregar `idiomas`
    (y en *Extra search path* no hace falta nada más).
 3. **Solo en desarrollo**, marca el entorno y carga la demo:

@@ -13,6 +13,10 @@ create or replace function pg_temp.como(p_email text) returns void language plpg
 begin
   perform set_config('request.jwt.claim.sub',
     coalesce((select id::text from auth.users where email = p_email), ''), true);
+  -- desde 0005 el docente se reconoce por el correo del token (como lo envía Supabase Auth)
+  perform set_config('request.jwt.claims', json_build_object(
+    'sub', (select id::text from auth.users where email = p_email),
+    'email', p_email, 'role', 'authenticated')::text, true);
 end $$;
 
 -- ---------------------------------------------------------------- Estructura

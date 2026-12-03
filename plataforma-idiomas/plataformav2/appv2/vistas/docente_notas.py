@@ -16,7 +16,8 @@ encabezado("Notas")
 
 op = ofertas_opciones(sb)
 if not op:
-    st.info("No tienes cursos asignados.")
+    st.info("No tienes cursos asignados." if (st.session_state.get("perfil") or {}).get("rol") == "docente"
+            else "Aún no hay cursos creados. Créalos en «Cursos → Ofertas de cursos».")
     st.stop()
 oferta_id = elegir_curso(op)
 
@@ -49,6 +50,8 @@ for c in ("Nota 1", "Nota 2", "Nota 3"):
 editado = st.data_editor(df, hide_index=True, width="stretch",
                          disabled=["rut", "Estudiante", "Nota final"], column_config=cfg, key=f"notas_{oferta_id}")
 st.caption("Escala 1,0 a 7,0. La nota final se calcula sola cuando las 3 notas están ingresadas.")
+if st.session_state.pop("notas_guardadas", False):
+    st.success("Notas guardadas.")
 
 if st.button("Guardar notas", type="primary"):
     filas, errores = [], []
@@ -66,7 +69,8 @@ if st.button("Guardar notas", type="primary"):
         try:
             sb.table("nota").upsert(filas, on_conflict="rut_estudiante,oferta_id").execute()
             sheets.tras_escritura(sb, ["notas"])
-            st.success("Notas guardadas.")
+            # se muestra después de recargar (si no, el aviso se borraba al instante)
+            st.session_state.notas_guardadas = True
             st.rerun()
         except Exception as e:
             st.error(mensaje_error(e, "guardar las notas"))

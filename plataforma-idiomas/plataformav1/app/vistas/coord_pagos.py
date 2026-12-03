@@ -6,7 +6,7 @@ import streamlit as st
 
 from utils import drive, sheets
 from utils.catalogos import catalogos, opciones
-from utils.datos import clp, tabla
+from utils.datos import clp, es_reenvio, olvidar_envio, tabla
 from utils.errores import mensaje_error
 from utils.estilos import encabezado
 from utils.excel import a_excel, renombrar
@@ -79,7 +79,14 @@ with st.expander("➕ Registrar pago", expanded=True):
                                 "n_boleta": n_bol.strip() or None, "forma_pago": fp_op[forma], "n_cuota": int(cuota),
                                 "observacion": obs.strip() or None,
                                 "registrado_por": st.session_state.perfil["id"]}
-                        pid = sb.table("pago").insert(fila).execute().data[0]["id"]
+                        if es_reenvio("pago", fila):  # doble clic: no registrar el mismo pago dos veces
+                            st.info("Este pago ya se registró hace un momento (doble clic). No se guardó de nuevo.")
+                            st.stop()
+                        try:
+                            pid = sb.table("pago").insert(fila).execute().data[0]["id"]
+                        except Exception:
+                            olvidar_envio("pago")
+                            raise
                         if comp is not None:
                             ext = extension(comp)
                             res = drive.subir_o_encolar(

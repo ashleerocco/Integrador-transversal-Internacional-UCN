@@ -89,11 +89,13 @@ def _script(accion: str, **datos) -> dict:
 
 
 def probar_conexion() -> str:
-    """Devuelve el nombre de la carpeta raíz si Drive responde (para diagnóstico)."""
+    """Devuelve el nombre de la carpeta donde se guardan los archivos si Drive responde (diagnóstico)."""
     if _usa_script():
-        return _script("probar")["carpeta"]
-    return _servicio().files().get(fileId=st.secrets["DRIVE_CARPETA_RAIZ_ID"], fields="name",
-                                   supportsAllDrives=True).execute()["name"]
+        raiz = _script("probar")["carpeta"]
+    else:
+        raiz = _servicio().files().get(fileId=st.secrets["DRIVE_CARPETA_RAIZ_ID"], fields="name",
+                                       supportsAllDrives=True).execute()["name"]
+    return f"{raiz} / {subcarpeta()}" if subcarpeta() else raiz
 
 
 def configurado() -> bool:
@@ -161,8 +163,19 @@ def asegurar_ruta(partes: list[str]) -> str:
     return padre
 
 
+def subcarpeta() -> str:
+    """Subcarpeta opcional bajo «A+S Idiomas» (secret DRIVE_SUBCARPETA). La versión de pruebas
+    (v2) usa, p. ej., "DEMO v2 (pruebas)" para que sus archivos no se mezclen con los reales
+    de la versión de producción (v1), aunque ambas usen el mismo Apps Script."""
+    try:
+        return str(st.secrets.get("DRIVE_SUBCARPETA") or "").strip()
+    except Exception:
+        return ""
+
+
 def subir(contenido: bytes, nombre: str, ext: str, ruta: list[str], intentos: int = 3) -> dict:
     """Sube a Drive con reintentos. Devuelve {drive_file_id, drive_url}. Lanza excepción si falla."""
+    ruta = [subcarpeta(), *ruta] if subcarpeta() else list(ruta)
     ultimo = None
     for i in range(intentos):
         try:

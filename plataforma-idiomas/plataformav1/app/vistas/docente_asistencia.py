@@ -20,7 +20,8 @@ AYUDA = "P = Presente, A = Ausente, J = Justificado, S = Sesión suspendida (no 
 # La coordinación ve todos; el docente solo sus cursos (RLS por su RUT)
 op = ofertas_opciones(sb)
 if not op:
-    st.info("No tienes cursos asignados.")
+    st.info("No tienes cursos asignados." if (st.session_state.get("perfil") or {}).get("rol") == "docente"
+            else "Aún no hay cursos creados. Créalos en «Cursos → Ofertas de cursos».")
     st.stop()
 oferta_id = elegir_curso(op)
 

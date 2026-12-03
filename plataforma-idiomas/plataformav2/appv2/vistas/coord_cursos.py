@@ -11,12 +11,12 @@ import streamlit as st
 
 from utils import sheets
 from utils.catalogos import nombres, opciones
-from utils.datos import DIAS, clp, horario, tabla
+from utils.datos import DIAS, clp, es_reenvio, horario, olvidar_envio, tabla
 from utils.errores import mensaje_error
 from utils.estilos import encabezado
 from utils.excel import boton_excel, renombrar
 from utils.supabase_client import exigir_rol, get_client
-from utils.validaciones import documento_valido, normalizar_documento
+from utils.validaciones import correo_valido, documento_valido, normalizar_documento, telefono_valido
 
 exigir_rol("coordinacion")
 sb = get_client()
@@ -101,11 +101,15 @@ with tab_conv:
             try:
                 if lista[sel]:
                     sb.table("convocatoria").update(fila).eq("id", lista[sel]).execute()
+                elif es_reenvio("convocatoria", fila):  # doble clic: no crear dos convocatorias iguales
+                    st.info("Esta convocatoria ya se creó hace un momento. Elígela en «Crear o editar».")
+                    st.stop()
                 else:
                     sb.table("convocatoria").insert(fila).execute()
                 st.toast("Convocatoria guardada")
                 refrescar()
             except Exception as e:
+                olvidar_envio("convocatoria")
                 st.error(mensaje_error(e, "guardar la convocatoria"))
 
     # Al cerrar: marcar cada oferta "confirmada" o "no se dicta"
@@ -213,8 +217,15 @@ with tab_ofertas:
                     if lista[sel]:
                         oid = lista[sel]
                         sb.table("oferta").update(fila).eq("id", oid).execute()
+                    elif es_reenvio("oferta", {**fila, **v_cat}):  # doble clic: no crear dos ofertas iguales
+                        st.info("Esta oferta ya se creó hace un momento. Elígela en «Crear o editar».")
+                        st.stop()
                     else:
-                        oid = sb.table("oferta").insert(fila).execute().data[0]["id"]
+                        try:
+                            oid = sb.table("oferta").insert(fila).execute().data[0]["id"]
+                        except Exception:
+                            olvidar_envio("oferta")
+                            raise
                     sb.table("oferta_valor").upsert([{"oferta_id": oid, "categoria_precio": c, "valor": int(v)}
                                                      for c, v in v_cat.items()]).execute()
                     st.toast("Oferta guardada")
@@ -277,6 +288,10 @@ with tab_doc:
         rut = normalizar_documento(doc, tipo)
         if not (nom.strip() and ape.strip()) or not documento_valido(rut, tipo):
             st.error("Completa nombres y apellidos e ingresa un RUT/pasaporte válido.")
+        elif correo.strip() and not correo_valido(correo):
+            st.error("El correo no es válido: el acceso a la plataforma se envía a ese correo.")
+        elif tel.strip() and not telefono_valido(tel):
+            st.error("El teléfono solo admite dígitos, espacios y +, con al menos 8 dígitos.")
         else:
             try:
                 sb.table("docente").upsert({"rut": rut, "tipo_documento": tipo, "nombres": nom.strip(),

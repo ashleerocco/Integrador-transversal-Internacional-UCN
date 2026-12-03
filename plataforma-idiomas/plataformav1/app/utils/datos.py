@@ -1,6 +1,9 @@
 """Ayudas de datos (adaptado de v1: `nombre_completo` se recicla tal cual)."""
+import hashlib
+import json
 import logging
 import re
+import time
 
 import pandas as pd
 import streamlit as st
@@ -99,6 +102,23 @@ def elegir_curso(op: dict[str, int]) -> int:
     oferta_id = op[st.selectbox("Curso", list(op), index=idx)]
     st.session_state.curso_docente = oferta_id
     return oferta_id
+
+
+def es_reenvio(clave: str, datos: dict, segundos: int = 30) -> bool:
+    """True si exactamente los mismos datos ya se enviaron desde esta sesión hace menos de
+    `segundos` (doble clic o recarga). Se llama justo ANTES de guardar; si el guardado
+    falla, hay que llamar a `olvidar_envio(clave)` para permitir reintentar."""
+    huella = hashlib.sha256(json.dumps(datos, sort_keys=True, default=str).encode()).hexdigest()
+    previo = st.session_state.get(f"_envio_{clave}")
+    ahora = time.time()
+    if previo and previo[0] == huella and ahora - previo[1] < segundos:
+        return True
+    st.session_state[f"_envio_{clave}"] = (huella, ahora)
+    return False
+
+
+def olvidar_envio(clave: str):
+    st.session_state.pop(f"_envio_{clave}", None)
 
 
 def invalidar_cache():

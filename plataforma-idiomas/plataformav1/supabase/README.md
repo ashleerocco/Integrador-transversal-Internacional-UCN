@@ -9,13 +9,15 @@ supabase/
 │   ├── 0001_esquema_base.sql       tablas, PK/FK por RUT, restricciones, índices
 │   ├── 0002_catalogos.sql          idiomas (+ código de proyecto), vínculos, campus, sedes, formas de pago, P/A/J/S, config
 │   ├── 0003_vistas_funciones_triggers.sql
-│   └── 0004_rls.sql                permisos y políticas por rol
+│   ├── 0004_rls.sql                permisos y políticas por rol
+│   ├── 0005_acceso_docente_por_correo.sql  acceso docente por correo (Mis cursos, asistencia/notas)
+│   └── 0006_eliminar_estudiante.sql        eliminar un estudiante sin pagos ni registros (coordinación)
 └── opcional/migrar_desde_v1.sql    copia public.* (app antigua) → idiomas.* sin borrar nada
 ```
 
 ## Puesta en marcha
 
-1. **SQL Editor**, en este orden: `0001` → `0002` → `0003` → `0004`. Se pueden volver a ejecutar sin errores.
+1. **SQL Editor**, en este orden: `0001` → `0002` → `0003` → `0004` → `0005` → `0006`. Se pueden volver a ejecutar sin errores.
 2. Marcar el entorno como producción (impide cargar datos de demostración por error):
    ```sql
    insert into idiomas.config (clave, valor) values ('entorno', '"produccion"')

@@ -1,4 +1,6 @@
-"""Estudiantes: todos, pagados, registro (formulario compartido) y edición."""
+"""Estudiantes: todos, pagados, registro (formulario compartido), edición y eliminación."""
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
@@ -10,7 +12,8 @@ from utils.estilos import encabezado
 from utils.excel import boton_excel, renombrar
 from utils.formulario_inscripcion import render_formulario_inscripcion
 from utils.supabase_client import exigir_rol, get_client
-from utils.validaciones import correo_valido, extension, telefono_valido, validar_archivo
+from utils.validaciones import (correo_valido, extension, fecha_nacimiento_valida, telefono_valido,
+                                validar_archivo)
 
 exigir_rol("coordinacion")
 sb = get_client()
@@ -122,18 +125,32 @@ with t_editar:
     else:
         rut = st.selectbox("Estudiante", est["rut"].tolist(), index=None, key="ed_rut",
                            format_func=lambda r: "{} {} ({})".format(*est.loc[est.rut == r, ["nombres", "apellido_paterno"]].iloc[0], r))
+        if st.session_state.get("ed_mensaje"):
+            st.success(st.session_state.pop("ed_mensaje"))
         if rut:
             e = est[est.rut == rut].iloc[0].to_dict()
+            e = {k_: (None if not isinstance(v_, (list, dict)) and pd.isna(v_) else v_) for k_, v_ in e.items()}
             vinc, det, camp = opciones(sb, "vinculo_ucn"), opciones(sb, "vinculo_detalle"), opciones(sb, "campus")
             idx = lambda op, v: list(op.values()).index(v) if v in op.values() else None  # noqa: E731
+            SEXOS, GENEROS = ["Hombre", "Mujer", "Prefiero no decirlo"], ["Femenino", "Masculino", "Otro"]
             with st.form("editar"):
+                st.markdown(f"**{e['tipo_documento']}:** {rut}")
+                c1, c2, c3 = st.columns(3)
+                nombres_ = c1.text_input("Nombres *", e.get("nombres") or "", max_chars=80)
+                ap_pat = c2.text_input("Apellido paterno *", e.get("apellido_paterno") or "", max_chars=60)
+                ap_mat = c3.text_input("Apellido materno", e.get("apellido_materno") or "", max_chars=60)
+                c1, c2, c3 = st.columns(3)
+                sexo = c1.selectbox("Sexo (registral)", SEXOS, index=SEXOS.index(e["sexo"]) if e.get("sexo") in SEXOS else None)
+                genero = c2.selectbox("Género", GENEROS, index=GENEROS.index(e["genero"]) if e.get("genero") in GENEROS else None)
+                fnac = c3.date_input("Fecha de nacimiento", pd.to_datetime(e["fecha_nacimiento"]).date() if e.get("fecha_nacimiento") else None,
+                                     min_value=date(1900, 1, 1), max_value=date.today(), format="DD/MM/YYYY")
                 c1, c2 = st.columns(2)
-                correo = c1.text_input("Correo", e["correo"])
-                tel = c2.text_input("Teléfono", e.get("telefono") or "")
+                correo = c1.text_input("Correo", e["correo"] or "", max_chars=120)
+                tel = c2.text_input("Teléfono", e.get("telefono") or "", max_chars=20)
                 c1, c2 = st.columns(2)
-                social = c1.text_input("Nombre social", e.get("nombre_social") or "")
-                pron = c2.text_input("Pronombres", e.get("pronombres") or "")
-                carrera = st.text_input("Carrera / unidad / profesión", e.get("carrera") or "")
+                social = c1.text_input("Nombre social", e.get("nombre_social") or "", max_chars=80)
+                pron = c2.text_input("Pronombres", e.get("pronombres") or "", max_chars=40)
+                carrera = st.text_input("Carrera / unidad / profesión", e.get("carrera") or "", max_chars=150)
                 c1, c2, c3 = st.columns(3)
                 v_n = c1.selectbox("Vínculo", list(vinc), index=idx(vinc, e["vinculo"]))
                 d_n = c2.selectbox("Detalle (si es «Otros»)", list(det), index=idx(det, e.get("vinculo_detalle")))
@@ -146,6 +163,10 @@ with t_editar:
                 ok = st.form_submit_button("Guardar cambios", type="primary")
             if ok:
                 errores = []
+                if not (nombres_.strip() and ap_pat.strip()):
+                    errores.append("Completa nombres y apellido paterno.")
+                if fnac and not fecha_nacimiento_valida(fnac):
+                    errores.append("La fecha de nacimiento no es coherente.")
                 if not correo_valido(correo):
                     errores.append("Correo no válido.")
                 if tel and not telefono_valido(tel):
@@ -162,6 +183,9 @@ with t_editar:
                 else:
                     try:
                         sb.table("estudiante").update({
+                            "nombres": nombres_.strip(), "apellido_paterno": ap_pat.strip(),
+                            "apellido_materno": ap_mat.strip() or None, "sexo": sexo, "genero": genero,
+                            "fecha_nacimiento": fnac.isoformat() if fnac else None,
                             "correo": correo.strip().lower(), "telefono": tel.strip() or None,
                             "nombre_social": social.strip() or None, "pronombres": pron.strip() or None,
                             "carrera": carrera.strip() or None, "vinculo": vinc[v_n],
@@ -179,6 +203,27 @@ with t_editar:
                                 "drive_url": res["drive_url"], "nombre_archivo": drive.nombre_archivo(rut, tipo, ext),
                                 "estado_archivo": res["estado"]}).execute()
                         sheets.tras_escritura(sb, ["estudiantes", "estudiantes_pagados"])
-                        st.success("Datos actualizados.")
+                        st.session_state.ed_mensaje = "Datos actualizados."
+                        st.rerun()  # para que el listado y el selector muestren los datos nuevos
                     except Exception as ex:
                         st.error(mensaje_error(ex, "actualizar el estudiante"))
+
+            # ---------------------------------------------------------- eliminar
+            with st.popover("Eliminar estudiante", icon=":material/delete:"):
+                st.markdown(f"¿Eliminar a **{e['nombres']} {e['apellido_paterno']}** ({rut})?")
+                st.caption("Se borran su ficha, sus inscripciones y sus documentos adjuntos. Solo es posible si no "
+                           "tiene pagos, notas, asistencia, certificado ni cuenta en la plataforma. No se puede deshacer.")
+                confirma = st.checkbox("Confirmo que quiero eliminarlo", key=f"conf_elim_{rut}")
+                if st.button("Sí, eliminar", type="primary", disabled=not confirma, key=f"elim_{rut}"):
+                    try:
+                        docs = tabla(sb, "documento_estudiante", "drive_file_id", rut_estudiante=rut)
+                        sb.rpc("eliminar_estudiante", {"p_rut": rut}).execute()
+                        ids = [i for i in (docs["drive_file_id"].tolist() if not docs.empty else []) if i and pd.notna(i)]
+                        if ids:
+                            drive.eliminar(ids)
+                        sheets.tras_escritura(sb, ["estudiantes", "convocatorias_ofertas"])
+                        st.session_state.ed_mensaje = f"Estudiante {e['nombres']} {e['apellido_paterno']} eliminado."
+                        st.session_state.pop("ed_rut", None)
+                        st.rerun()
+                    except Exception as ex:
+                        st.error(mensaje_error(ex, "eliminar el estudiante"))

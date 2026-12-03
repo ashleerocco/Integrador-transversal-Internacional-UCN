@@ -173,7 +173,21 @@ select '41014544-8', id, current_date - 28, 190000, 'Santander', 'C9-D013', 'con
 from _of where k = 'frances|A1.1';
 
 -- ---------------------------------------------------------------- Sesiones y asistencia
-select idiomas.generar_sesiones(id) from _of;
+-- Misma lógica que idiomas.generar_sesiones(). Desde 0005 esa función exige una sesión de
+-- coordinación o del docente del curso (SIN_PERMISO_CURSO), y el seed corre sin usuario.
+insert into idiomas.sesion (oferta_id, fecha)
+select o.id, d::date
+  from idiomas.oferta o
+  join _of on _of.id = o.id
+  join idiomas.convocatoria c on c.id = o.convocatoria_id
+  cross join lateral generate_series(c.fecha_inicio_curso, c.fecha_fin_curso, interval '1 day') d
+ where c.fecha_inicio_curso is not null and c.fecha_fin_curso is not null
+   and extract(isodow from d)::smallint = any (o.dias)
+on conflict (oferta_id, fecha) do nothing;
+update idiomas.sesion s set numero = x.n
+  from (select oferta_id, fecha, row_number() over (partition by oferta_id order by fecha) n
+          from idiomas.sesion where oferta_id in (select id from _of)) x
+ where s.oferta_id = x.oferta_id and s.fecha = x.fecha and s.numero is distinct from x.n;
 -- una sesión suspendida (feriado) en Inglés A1
 update idiomas.sesion s set suspendida = true, motivo = 'Feriado (demo)'
  where s.oferta_id = (select id from _of where k = 'ingles|Básico A1')

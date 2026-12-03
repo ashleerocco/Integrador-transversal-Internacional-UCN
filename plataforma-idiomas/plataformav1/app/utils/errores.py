@@ -20,6 +20,13 @@ MENSAJES = {
     "NO_CUMPLE_ASISTENCIA_MINIMA": "El alumno no alcanza la asistencia mínima configurada.",
     "SESION_NO_EXISTE": "La sesión no existe.",
     "SOLO_COORDINACION": "Solo la coordinación puede hacer esto.",
+    "ESTUDIANTE_NO_EXISTE": "El estudiante ya no existe. Recarga la página.",
+    "ESTUDIANTE_CON_PAGOS": "No se puede eliminar: tiene pagos registrados (aunque estén anulados). "
+                            "Los registros de pago se conservan siempre.",
+    "ESTUDIANTE_CON_REGISTROS": "No se puede eliminar: ya tiene notas, asistencia o certificado registrados.",
+    "ESTUDIANTE_CON_CUENTA": "No se puede eliminar: tiene una cuenta de alumno en la plataforma.",
+    "eliminar_estudiante": "Falta instalar en Supabase la función para eliminar estudiantes "
+                           "(supabase/migrations/0006_eliminar_estudiante.sql).",
     "rut_valido": "El RUT o pasaporte no es válido.",
     "23505": "Ya existe un registro con esos datos.",
     "42501": "No tienes permiso para esta acción.",

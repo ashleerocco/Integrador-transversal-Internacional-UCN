@@ -73,6 +73,18 @@ def _etiqueta_oferta(o: dict, cat_precio, categoria=None) -> str:
     return f"{o['idioma_nombre']} {o['nivel']} · {o['sede_nombre']} · {horario(o)} · {_texto_valor(o, cat_precio, categoria)}"
 
 
+def _vista_previa(archivo) -> None:
+    """Miniatura de una imagen adjunta. Si la imagen está dañada o en un formato que no se
+    puede leer (p. ej. una foto HEIC renombrada a .jpg), no se muestra: antes eso botaba
+    todo el formulario y la persona perdía lo que había escrito."""
+    if archivo is None or not archivo.type.startswith("image/") or archivo.size > 10 * 1024 * 1024:
+        return
+    try:
+        st.image(archivo, width=260, caption="Vista previa")
+    except Exception:
+        st.caption("No se puede mostrar la vista previa de esta imagen; revisa que el archivo no esté dañado.")
+
+
 # ---------------------------------------------------------------------------
 def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
     assert modo in ("publico", "coordinacion")
@@ -109,7 +121,7 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
 
     # ------------------------------------------------------------------ B
     st.markdown("#### Contacto y curso")
-    correo = st.text_input("1. Correo *", key=k("correo"))
+    correo = st.text_input("1. Correo *", key=k("correo"), max_chars=120)
     idiomas_op = opciones(sb, "idioma")
     idioma_nom = st.selectbox("2. Curso de interés (idioma) *", list(idiomas_op), index=None,
                               placeholder="Elige un idioma", key=k("idioma"))
@@ -130,26 +142,26 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
     oferta = mapa_ofertas.get(oferta_sel)
     otro_txt = ""
     if oferta_sel == OTRO:
-        otro_txt = st.text_input("5. Idioma y nivel que te interesa *", key=k("otro"))
+        otro_txt = st.text_input("5. Idioma y nivel que te interesa *", key=k("otro"), max_chars=120)
 
     # ------------------------------------------------------------------ C
     st.markdown("#### Información personal")
     st.caption("Comparte información completa y documentos que acrediten tu identidad y, como mínimo, "
                "estudios de Enseñanza Media o superior.")
     c1, c2, c3 = st.columns(3)
-    nombres = c1.text_input("6. Nombres (registral) *", key=k("nombres"))
-    ap_pat = c2.text_input("7. Apellido paterno *", key=k("ap_pat"))
-    ap_mat = c3.text_input("8. Apellido materno *", key=k("ap_mat"))
+    nombres = c1.text_input("6. Nombres (registral) *", key=k("nombres"), max_chars=80)
+    ap_pat = c2.text_input("7. Apellido paterno *", key=k("ap_pat"), max_chars=60)
+    ap_mat = c3.text_input("8. Apellido materno *", key=k("ap_mat"), max_chars=60)
     c1, c2 = st.columns(2)
     sexo = c1.radio("9. Sexo (registral) *", ["Hombre", "Mujer", "Prefiero no decirlo"], index=None, key=k("sexo"))
     genero = c2.radio("10. Género *", ["Femenino", "Masculino", "Otro"], index=None, key=k("genero"))
     nombre_social = st.text_input(
-        "11. Nombre social (opcional)", key=k("social"),
+        "11. Nombre social (opcional)", key=k("social"), max_chars=80,
         help="Si no te identificas con tu nombre registral, ¿hay algún nombre social con el que desees que te llamen?")
-    pronombres = st.text_input("12. ¿Con qué pronombres deseas que te llamen? *", key=k("pron"))
+    pronombres = st.text_input("12. ¿Con qué pronombres deseas que te llamen? *", key=k("pron"), max_chars=40)
     c1, c2 = st.columns([1, 2])
     tipo_doc = c1.radio("13. Tipo de documento *", ["RUT", "Pasaporte"], horizontal=True, key=k("tipo_doc"))
-    doc_txt = c2.text_input("RUT o N° de pasaporte *", key=k("doc"),
+    doc_txt = c2.text_input("RUT o N° de pasaporte *", key=k("doc"), max_chars=20,
                             placeholder="12345678-5" if tipo_doc == "RUT" else "Ej: AB1234567")
     fnac = st.date_input("14. Fecha de nacimiento *", value=None, min_value=date(1900, 1, 1),
                          max_value=date.today(), format="DD/MM/YYYY", key=k("fnac"))
@@ -159,16 +171,14 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
         type=["jpg", "jpeg", "png", "pdf"], key=k("cedula"),
         help="En la cédula de identidad chilena, borra el N° de documento.")
     st.caption("En la cédula chilena, **borra el N° de documento** antes de adjuntarla.")
-    if cedula is not None and cedula.type.startswith("image/") and cedula.size <= 10 * 1024 * 1024:
-        st.image(cedula, width=260, caption="Vista previa")
+    _vista_previa(cedula)
     licencia = st.file_uploader(
         "16. Copia simple de Licencia de Enseñanza Media o Enseñanza Superior (título) * (máx. 10 MB)",
         type=["jpg", "jpeg", "png", "pdf"], key=k("licencia"))
     st.caption(f"Puedes descargar tu licencia o título aquí: {config(sb, 'mineduc_url', '')}")
-    if licencia is not None and licencia.type.startswith("image/") and licencia.size <= 10 * 1024 * 1024:
-        st.image(licencia, width=260, caption="Vista previa")
+    _vista_previa(licencia)
 
-    carrera = st.text_input("17. Carrera, Unidad UCN o Profesión *", key=k("carrera"))
+    carrera = st.text_input("17. Carrera, Unidad UCN o Profesión *", key=k("carrera"), max_chars=150)
 
     # 18-20: el campus depende del vínculo (20); se muestra en el orden del formulario
     vinc_op = opciones(sb, "vinculo_ucn")
@@ -181,9 +191,9 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
                               key=k("campus"), placeholder="Selecciona tu campus",
                               help="Obligatorio si tu vínculo es con la UCN.")
     campus = campus_op.get(campus_nom)
-    campus_otro = st.text_input("Especifica el campus *", key=k("campus_otro")) if campus == "otro" else ""
+    campus_otro = st.text_input("Especifica el campus *", key=k("campus_otro"), max_chars=80) if campus == "otro" else ""
     nacionalidad = st.selectbox("19. Nacionalidad *", PAISES, index=0, key=k("nac"))
-    nac_otra = st.text_input("Especifica tu nacionalidad *", key=k("nac_otra")) if nacionalidad == "Otro" else ""
+    nac_otra = st.text_input("Especifica tu nacionalidad *", key=k("nac_otra"), max_chars=60) if nacionalidad == "Otro" else ""
 
     vinculo_nom = st.selectbox("20. Vínculo con UCN *", list(vinc_op), index=None, key=k("vinculo"),
                                placeholder="Selecciona tu vínculo")
@@ -196,12 +206,12 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
     if vinculo and oferta and (vinculo != "otros" or detalle):
         st.caption(f"Valor del curso para tu vínculo: **{_texto_valor(oferta, cat_precio, categoria_precio(sb, vinculo, detalle))}**")
 
-    telefono = st.text_input("21. Teléfono", key=k("tel"), placeholder="+56 9 1234 5678")
+    telefono = st.text_input("21. Teléfono", key=k("tel"), max_chars=20, placeholder="+56 9 1234 5678")
     salud = st.radio("22. ¿Hay alguna condición de salud física, mental u otra que desees compartir? *",
                      ["Sí", "No"], index=None, horizontal=True, key=k("salud"))
     salud_req = ""
     if salud == "Sí":
-        salud_req = st.text_area("¿Existe algún requerimiento? *", key=k("salud_req"))
+        salud_req = st.text_area("¿Existe algún requerimiento? *", key=k("salud_req"), max_chars=1000)
     st.caption("🔒 Esta información se trata con confidencialidad y solo la ve la coordinación.")
 
     # ------------------------------------------------------------------ D
@@ -290,6 +300,12 @@ def render_formulario_inscripcion(sb, modo: str = "publico") -> None:
         errores.append("25. Debes aceptar los términos y condiciones.")
     if not consentimiento:
         errores.append("26. Debes autorizar el tratamiento de tus datos personales.")
+    # Largo máximo (el navegador ya lo limita con max_chars; esto cubre envíos que no pasan por él)
+    for n, v, maximo in ((1, correo, 120), (5, otro_txt, 120), (6, nombres, 80), (7, ap_pat, 60), (8, ap_mat, 60),
+                         (11, nombre_social, 80), (12, pronombres, 40), (17, carrera, 150), (18, campus_otro, 80),
+                         (19, nac_otra, 60), (21, telefono, 20), (22, salud_req, 1000)):
+        if len((v or "").strip()) > maximo:
+            errores.append(f"{n}. El texto es demasiado largo (máximo {maximo} caracteres).")
     if modo == "publico":
         if st.session_state.get(k("web_hp")):
             errores.append("No se pudo enviar el formulario.")
@@ -372,6 +388,13 @@ def _guardar_coordinacion(sb, datos: dict, cedula, licencia):
     p_datos = {k: v for k, v in {**datos, **archivos}.items()
                if k not in ("idioma", "modalidad", "oferta_id", "otro_idioma_nivel", "forma_pago", "acepta_terminos")}
     try:
+        existia = bool(sb.table("estudiante").select("rut").eq("rut", datos["rut"]).execute().data)
+        ya_inscrito = bool(datos["oferta_id"]) and bool(
+            sb.table("inscripcion").select("rut_estudiante").eq("rut_estudiante", datos["rut"])
+            .eq("oferta_id", datos["oferta_id"]).eq("estado", "inscrito").execute().data)
+    except Exception:
+        existia = ya_inscrito = False
+    try:
         sb.rpc("inscribir_estudiante", {"p_datos": p_datos, "p_oferta_id": datos["oferta_id"],
                                         "p_forma_pago": datos["forma_pago"], "p_origen": "coordinacion"}).execute()
     except Exception as e:
@@ -381,8 +404,14 @@ def _guardar_coordinacion(sb, datos: dict, cedula, licencia):
     sheets.tras_escritura(sb, ["estudiantes", "convocatorias_ofertas"])
     extra = "" if datos["oferta_id"] else " (sin curso asignado: quedó como «Otro (a convenir)»)"
     pend = any(archivos[f"{p}_estado"] != "subido" for p in ("cedula", "licencia"))
-    return {"mensaje": f"Estudiante {datos['nombres']} {datos['apellido_paterno']} guardado e inscrito{extra}."
-                       + (" Los documentos quedaron pendientes de subir a Drive." if pend else "")}
+    nombre = f"{datos['nombres']} {datos['apellido_paterno']}"
+    if ya_inscrito:
+        texto = f"{nombre} ya estaba inscrito/a en este curso: no se duplicó; se actualizaron sus datos y documentos."
+    elif existia:
+        texto = f"{nombre} ya tenía ficha (mismo documento): se actualizaron sus datos y quedó inscrito/a{extra}."
+    else:
+        texto = f"Estudiante {nombre} guardado e inscrito{extra}."
+    return {"mensaje": texto + (" Los documentos quedaron pendientes de subir a Drive." if pend else "")}
 
 
 def _confirmacion(c: dict, pref: str):
